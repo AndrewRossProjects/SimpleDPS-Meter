@@ -1,0 +1,17 @@
+## Title: SimpleDPS
+## Author: AndrewRossProjects
+## AddonVersion: 4
+## APIVersion: 100033
+## SavedVariables: SimpleDPSSavedVariables
+
+#LUA
+SimpleDPS.lua
+ConfigUI.lua
+
+#XML
+SimpleDPS.xml
+ConfigUI.xml
+
+# This Add-on is not created by, affiliated with, or sponsored by, ZeniMax Media Inc. or its affiliates.
+# The Elder Scrolls® and related logos are registered trademarks or trademarks of ZeniMax Media Inc. in the United States
+# and/or other countries. All rights reserved.
