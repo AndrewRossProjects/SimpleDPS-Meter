@@ -99,7 +99,7 @@ SimpleDPS = {
 
 	OnAddOnLoaded = function (self, event, addonName)
 		if addonName == self.name then
-			EVENT_MANAGER:UnregisterForEvent(self.name)
+			EVENT_MANAGER:UnregisterForEvent(self.name, EVENT_ADD_ON_LOADED)
 			self:Initialize()
 		end
 	end,
