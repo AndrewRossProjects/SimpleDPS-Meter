@@ -14,9 +14,9 @@ SimpleDPS.ConfigUI = {
 	
 	initialize = function (self)
 		-- Stats Shown
-		statsshown = ZO_ComboBox_ObjectFromContainer(SimpleDPSConfigMenuSectionStatsShownDropdown)
+		local statsshown = ZO_ComboBox_ObjectFromContainer(SimpleDPSConfigMenuSectionStatsShownDropdown)
 		statsshown.m_sortOrder = false
-		formatEntries = {									
+		local formatEntries = {									
 			"DPS",
 			"Percentage",
 			"Total",
@@ -42,9 +42,9 @@ SimpleDPS.ConfigUI = {
 		CALLBACK_MANAGER:RegisterCallback(SimpleDPS.FORMAT_CHANGED, function() self:changeDamageFormat() end, SimpleDPS.name .. "StatsShownClick")
 		
 		-- Current Fight Behavior
-		fightBehavior = ZO_ComboBox_ObjectFromContainer(SimpleDPSConfigMenuSectionCurrentFightBehaviorDropdown)		
+		local fightBehavior = ZO_ComboBox_ObjectFromContainer(SimpleDPSConfigMenuSectionCurrentFightBehaviorDropdown)		
 		fightBehavior.m_sortOrder = false
-		fightEntries = {
+		local fightEntries = {
 			"Reset immediately after combat",
 			"Reset shortly after combat",
 			"Reset when re-entering combat"
@@ -386,8 +386,6 @@ SimpleDPS.ConfigUI = {
 		
 		local width = SimpleDPSIndicatorLastDpsLabel:GetWidth()
 		local lastChosen = "KB_8"
-
-		local i = 0
 		
 		for i = 1, #FONT_SIZE_INT do
 			local key = FONT_SIZE_INT[i]
