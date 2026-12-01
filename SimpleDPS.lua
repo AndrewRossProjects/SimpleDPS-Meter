@@ -147,8 +147,8 @@ SimpleDPS = {
 	end,
 
 	OnCombatEvent = function (self, event)		
-		if event.sourceType ~= 4 
-			and (event.targetType == 0 or event.targetType == 4)
+		if event.sourceType ~= COMBAT_UNIT_TYPE_TARGET_DUMMY
+			and (event.targetType == COMBAT_UNIT_TYPE_NONE or event.targetType == COMBAT_UNIT_TYPE_TARGET_DUMMY)
 			and ((event.hitValue or 0) > 0) 
 			and (
 				event.result == ACTION_RESULT_DOT_TICK
@@ -161,7 +161,7 @@ SimpleDPS = {
 				or event.result == ACTION_RESULT_WRECKING_DAMAGE
 			)
 		then		
-			if event.sourceType == 1 or event.sourceType == 2 then			
+			if event.sourceType == COMBAT_UNIT_TYPE_PLAYER or event.sourceType == COMBAT_UNIT_TYPE_PLAYER_PET then
 				if not self.inCombat then
 					self.registerMessage("Filter matched, but not in Combat. Trying to register... " .. ((IsUnitInCombat("player") and "true") or "false"))
 					self:registerCombat()
