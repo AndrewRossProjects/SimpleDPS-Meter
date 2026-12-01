@@ -22,9 +22,12 @@ SimpleDPS = {
 			backgroundColor = "FF000000",
 			staticTextColor = "FFFF0000",
 			activeTextColor = "FFFFFFFF",
-			inactiveTextColor = "FF00FF00"
+			inactiveTextColor = "FF00FF00",
+			debug = false
 		})
-		
+
+		self.inDebug = self.config.debug
+
 		self:SetAlpha()		
 		self:RestorePosition()
 		self:setFormatFunction()
@@ -65,35 +68,47 @@ SimpleDPS = {
 
 		local registerCombatCallback = function (result, source, call)
 			local id = self.combatEventCallbackId .. '_R' .. result  .. '_S'.. source
-			local wrappedCall = function (...)
-				if filter(...) then self:registerMessage("Filtering call for " .. id) return end
-				self:registerMessage("Calling: " .. id)
-				call(self, ...)
-			end
-			if not EVENT_MANAGER:RegisterForEvent(id, EVENT_COMBAT_EVENT, wrappedCall) then
-				self:registerMessage("Callback failed to register: " .. id)
-			end
-			if not EVENT_MANAGER:AddFilterForEvent(id, EVENT_COMBAT_EVENT, REGISTER_FILTER_SOURCE_COMBAT_UNIT_TYPE, source, REGISTER_FILTER_COMBAT_RESULT, result) then
-				self:registerMessage("Filter rejected: " .. id)
+			local wrappedCall
+			if self.inDebug then
+				wrappedCall = function (...)
+					if filter(...) then self:registerMessage("Filtering call for %s", id) return end
+					self:registerMessage("Calling: %s", id)
+					call(self, ...)
+				end
+			else
+				wrappedCall = function (...)
+					if filter(...) then return end
+					call(self, ...)
+				end
 			end
 
-			self:registerMessage("Registered callback: " .. id)
+			if not EVENT_MANAGER:RegisterForEvent(id, EVENT_COMBAT_EVENT, wrappedCall) then
+				self:registerMessage("Callback failed to register: %s", id)
+			end
+			if not EVENT_MANAGER:AddFilterForEvent(id, EVENT_COMBAT_EVENT, REGISTER_FILTER_SOURCE_COMBAT_UNIT_TYPE, source, REGISTER_FILTER_COMBAT_RESULT, result) then
+				self:registerMessage("Filter rejected: %s", id)
+			end
+
+			self:registerMessage("Registered callback: %s", id)
 		end
 
 		for i, result in ipairs(resultFilters) do
 			for source, call in pairs({[COMBAT_UNIT_TYPE_GROUP]=self.OnGroupCombatEvent,[COMBAT_UNIT_TYPE_PLAYER]=self.OnPlayerCombatEvent,[COMBAT_UNIT_TYPE_PLAYER_PET]=self.OnPlayerCombatEvent}) do
-				self:registerMessage("Registering callback: " .. result .. source)
 				registerCombatCallback(result, source, call)
 			end
 		end
 
 		SLASH_COMMANDS["/simpledps"] = function() SimpleDPS.ConfigUI:openMenu() end
+		SLASH_COMMANDS["/simpledpsdebug"] = function()
+			SimpleDPS.config.debug = not SimpleDPS.config.debug
+			d("SimpleDPS debug " .. (SimpleDPS.config.debug and "on" or "off") .. " - /reloadui to apply")
+		end
 		
 		if self.inDebug then
 			self.fights = {}
 		end
 		
-		self:registerMessage(self.name .. " Initialized")
+		self:registerMessage("%s Initialized", self.name)
 	end,
 
 	OnAddOnLoaded = function (self, _, addonName)
@@ -135,7 +150,7 @@ SimpleDPS = {
 	end,
 
 	OnCombatStateChange = function (self, eventCode, playerInCombat)
-		self:registerMessage(string.format("Combat state change: %s  %i", tostring(playerInCombat), eventCode))
+		self:registerMessage("Combat state change: %s  %i", tostring(playerInCombat), eventCode)
 		if playerInCombat == self.inCombat then
 			return
 		end
@@ -157,7 +172,7 @@ SimpleDPS = {
 
 	OnPlayerCombatEvent = function(self, _, _, _, _, _, _, _, _, _, _, hitValue)
 		if not self.inCombat then
-			self:registerMessage("Filter matched, but not in Combat. Trying to register... " .. ((IsUnitInCombat("player") and "true") or "false"))
+			self:registerMessage("Filter matched, but not in Combat. Trying to register... %s", tostring(IsUnitInCombat("player")))
 			self:registerCombat()
 
 			if not self.inCombat then
@@ -205,7 +220,7 @@ SimpleDPS = {
 		local actual = IsUnitInCombat("player")
 		
 		if actual ~= self.inCombat then
-			self:registerMessage(string.format("Trying to synchronize combat: %s", tostring(actual)))
+			self:registerMessage("Trying to synchronize combat: %s", tostring(actual))
 		
 			if actual then
 				self:registerMessage("Unsynchronized; Registering")
@@ -219,7 +234,7 @@ SimpleDPS = {
 
 	registerCombat = function (self)
 		if self.inCombat then
-			return self:registerMessage("Cannot register combat; Already in combat -- " .. tostring(self.inCombat))
+			return self:registerMessage("Cannot register combat; Already in combat -- %s", tostring(self.inCombat))
 		elseif not IsUnitInCombat("player") then
 			return self:registerMessage("Cannot register combat; Player not in combat")
 		end
@@ -239,7 +254,7 @@ SimpleDPS = {
 		if self.inDebug then
 			self.fightId = os.date("%X")
 			self.fights[self.fightId] = self.currentFight
-			self:registerMessage("Combat registered: " .. self.fightId)
+			self:registerMessage("Combat registered: %s", self.fightId)
 		end	
 	end,
 
@@ -262,7 +277,7 @@ SimpleDPS = {
 			end
 			
 			if self.inDebug then 
-				self:registerMessage(string.format("Combat unregistered: %s . Length: %d s", self.fightId, (self.currentFight.finish - self.currentFight.start) / 1000))
+				self:registerMessage("Combat unregistered: %s . Length: %d s", self.fightId, (self.currentFight.finish - self.currentFight.start) / 1000)
 				self.fightId = nil 
 				self:printGroupComparison(self.currentFight) 
 			end
@@ -291,22 +306,24 @@ SimpleDPS = {
 		EVENT_MANAGER:UnregisterForUpdate(self.resetCallbackId)
 	end,
 
-	registerMessage = function (self, ...)
+	registerMessage = function (self, fmt, ...)
 		if not self.inDebug then return end
 
+		local msg = select("#", ...) > 0 and string.format(fmt, ...) or fmt
+
 		if self.chatReady then
-			d(...)
+			d(msg)
 		else
 			self.pendingMessages = self.pendingMessages or {}
-			table.insert(self.pendingMessages, {...})
+			table.insert(self.pendingMessages, msg)
 		end
 	end,
 
 	flushMessages = function (self)
 		self.chatReady = true
 
-		for _, args in ipairs(self.pendingMessages or {}) do
-			d(unpack(args))
+		for _, msg in ipairs(self.pendingMessages or {}) do
+			d(msg)
 		end
 
 		self.pendingMessages = nil
@@ -354,8 +371,8 @@ SimpleDPS = {
 		local playerPercentage = (currentFight.damage / totalDamage) * 100
 		local groupPercentage = (currentFight.groupDamage / totalDamage) * 100
 		
-		self:registerMessage(string.format("Player : Group   %i : %i   %02.2f%% : %02.2f%%   (total: %s)", currentFight.damage, currentFight.groupDamage, playerPercentage, groupPercentage, self.damageFormat:unitize(totalDamage)))
-		self:registerMessage(string.format("Fight length %i s. Group DPS: %s", (currentFight.finish - currentFight.start) / 1000, self.damageFormat:unitize(totalDamage / (currentFight.finish - currentFight.start))))
+		self:registerMessage("Player : Group   %i : %i   %02.2f%% : %02.2f%%   (total: %s)", currentFight.damage, currentFight.groupDamage, playerPercentage, groupPercentage, self.damageFormat:unitize(totalDamage))
+		self:registerMessage("Fight length %i s. Group DPS: %s", (currentFight.finish - currentFight.start) / 1000, self.damageFormat:unitize(totalDamage / (currentFight.finish - currentFight.start)))
 	end,
 	
 	showMeter = function (self)
