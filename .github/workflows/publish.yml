@@ -1,0 +1,127 @@
+# Manually triggered: takes the zip attached to an already-published GitHub Release
+# (the latest one by default) and uploads it to ESOUI and/or CurseForge.
+# Run from Actions -> Publish -> Run workflow.
+#
+# Setup (Settings -> Secrets and variables -> Actions):
+#   secrets:   ESOUI_API_TOKEN, CURSEFORGE_API_TOKEN
+#   variables: CURSEFORGE_API_HOST          e.g. https://<game>.curseforge.com (no trailing slash)
+#              CURSEFORGE_PROJECT_ID        numeric project id from the CurseForge project page
+#              CURSEFORGE_GAME_VERSION_IDS  comma-separated ids, e.g. 1234,5678
+# A dry run of CurseForge prints its game-version list, to look those ids up.
+#
+# The release's notes are sent to CurseForge as the changelog (Markdown), so edit
+# them into player-facing notes on GitHub before running this.
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish (blank = latest published release)
+        type: string
+        default: ""
+      targets:
+        description: Where to publish
+        type: choice
+        options: [both, esoui, curseforge]
+        default: both
+      dry_run:
+        description: "Dry run: ESOUI uses /updatetest, CurseForge only lists game versions"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  ESOUI_ADDON_ID: "2849"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download release zip
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          # gh release view with no tag returns the latest non-draft, non-prerelease release.
+          tag=$(gh release view ${TAG:+"$TAG"} --repo "$REPO" --json tagName,isDraft \
+                --jq 'if .isDraft then error("release is still a draft") else .tagName end')
+          gh release view "$tag" --repo "$REPO" --json body --jq .body > changelog.md
+          mkdir dist
+          gh release download "$tag" --repo "$REPO" --pattern '*.zip' --dir dist
+          zips=(dist/*.zip)
+          if [ "${#zips[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one .zip on release $tag, found ${#zips[@]}"; exit 1
+          fi
+          echo "tag=$tag"            >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}"    >> "$GITHUB_OUTPUT"
+          echo "zip=${zips[0]}"      >> "$GITHUB_OUTPUT"
+          echo "Publishing $tag (${zips[0]})"
+
+      - name: Upload to ESOUI
+        if: inputs.targets != 'curseforge'
+        env:
+          TOKEN: ${{ secrets.ESOUI_API_TOKEN }}
+          VERSION: ${{ steps.release.outputs.version }}
+          ZIP: ${{ steps.release.outputs.zip }}
+          ENDPOINT: ${{ inputs.dry_run && 'updatetest' || 'update' }}
+        run: |
+          [ -n "$TOKEN" ] || { echo "::error::ESOUI_API_TOKEN secret is not set"; exit 1; }
+          status=$(curl -sS -o esoui-response.txt -w '%{http_code}' \
+            -H "x-api-token: $TOKEN" \
+            --form-string "id=$ESOUI_ADDON_ID" \
+            --form-string "version=$VERSION" \
+            -F "updatefile=@$ZIP" \
+            "https://api.esoui.com/addons/$ENDPOINT")
+          echo "ESOUI /$ENDPOINT returned HTTP $status"
+          cat esoui-response.txt; echo
+          case "$status" in 2??) ;; *) echo "::error::ESOUI upload failed (HTTP $status)"; exit 1 ;; esac
+
+      - name: Upload to CurseForge
+        if: inputs.targets != 'esoui'
+        env:
+          TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+          HOST: ${{ vars.CURSEFORGE_API_HOST }}
+          PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          GAME_VERSION_IDS: ${{ vars.CURSEFORGE_GAME_VERSION_IDS }}
+          VERSION: ${{ steps.release.outputs.version }}
+          ZIP: ${{ steps.release.outputs.zip }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          [ -n "$TOKEN" ] || { echo "::error::CURSEFORGE_API_TOKEN secret is not set"; exit 1; }
+          [ -n "$HOST" ]  || { echo "::error::CURSEFORGE_API_HOST variable is not set"; exit 1; }
+
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run: game versions available on $HOST"
+            curl -sS --fail-with-body -H "X-Api-Token: $TOKEN" "$HOST/api/game/versions" \
+              | jq -r '.[] | "\(.id)\t\(.name)"'
+            exit 0
+          fi
+
+          [ -n "$PROJECT_ID" ]       || { echo "::error::CURSEFORGE_PROJECT_ID variable is not set"; exit 1; }
+          [ -n "$GAME_VERSION_IDS" ] || { echo "::error::CURSEFORGE_GAME_VERSION_IDS variable is not set"; exit 1; }
+
+          jq -n --rawfile changelog changelog.md \
+                --arg name "SimpleDPS $VERSION" \
+                --arg ids "$GAME_VERSION_IDS" \
+            '{changelog: $changelog, changelogType: "markdown", displayName: $name,
+              gameVersions: ($ids | split(",") | map(gsub("\\s"; "") | tonumber)),
+              releaseType: "release"}' > metadata.json
+          cat metadata.json
+
+          status=$(curl -sS -o cf-response.txt -w '%{http_code}' \
+            -H "X-Api-Token: $TOKEN" \
+            -F "metadata=<metadata.json" \
+            -F "file=@$ZIP" \
+            "$HOST/api/projects/$PROJECT_ID/upload-file")
+          echo "CurseForge returned HTTP $status"
+          cat cf-response.txt; echo
+          case "$status" in 2??) ;; *) echo "::error::CurseForge upload failed (HTTP $status)"; exit 1 ;; esac
