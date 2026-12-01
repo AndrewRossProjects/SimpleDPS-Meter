@@ -1,0 +1,2 @@
+# Normalize all text files to LF, in the repo and on checkout, on every OS
+* text=auto eol=lf
