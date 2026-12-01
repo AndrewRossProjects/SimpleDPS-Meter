@@ -7,6 +7,14 @@
 			<OnMoveStop>
 				SimpleDPS:OnIndicatorMoveStop()
 			</OnMoveStop>
+
+			<OnMouseEnter>
+				SimpleDPS:ShowConfigButton()
+			</OnMouseEnter>
+
+			<OnMouseExit>
+				SimpleDPS:ScheduleConfigButtonHide()
+			</OnMouseExit>
 	  
 			<Controls>		
 				<Backdrop name="$(parent)Bg" inheritAlpha="true">
@@ -14,7 +22,7 @@
 					<Edge file="EsoUI/Art/Miscellaneous/inset_edgeFile_8.dds" edgeFileWidth="128" edgeFileHeight="16" />
 				</Backdrop>
 				
-				<Button name="$(parent)ConfigButton" text="Menu" mouseButton="true" wrapMode="TRUNCATE" hidden="false" inheritAlpha="true">
+				<Button name="$(parent)ConfigButton" text="Menu" mouseButton="true" wrapMode="TRUNCATE" hidden="true" inheritAlpha="true">
 					<Textures
 						
                         normal    ="/esoui/art/menubar/menubar_mainmenu_up.dds"
@@ -27,6 +35,9 @@
 					<OnClicked>
 						SimpleDPS.ConfigUI:openMenu()
 					</OnClicked>
+					<OnMouseExit>
+						SimpleDPS:ScheduleConfigButtonHide()
+					</OnMouseExit>
 				</Button>
 				
 				<Control name="$(parent)Dps" inheritAlpha="false">

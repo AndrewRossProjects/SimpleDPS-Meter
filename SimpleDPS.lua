@@ -329,6 +329,25 @@ SimpleDPS = {
 		self.pendingMessages = nil
 	end,
 
+	CONFIG_BUTTON_HIDE_DELAY = 1500,
+
+	ShowConfigButton = function (self)
+		EVENT_MANAGER:UnregisterForUpdate(self.name .. "HideConfigButton")
+		SimpleDPSIndicatorConfigButton:SetHidden(false)
+	end,
+
+	-- One-shot: after CONFIG_BUTTON_HIDE_DELAY ms, hide the button unless the cursor is back over
+	-- the window or the button (which overhangs the window's corner). Rescheduling restarts the timer.
+	ScheduleConfigButtonHide = function (self)
+		local id = self.name .. "HideConfigButton"
+		EVENT_MANAGER:UnregisterForUpdate(id)
+		EVENT_MANAGER:RegisterForUpdate(id, self.CONFIG_BUTTON_HIDE_DELAY, function()
+			EVENT_MANAGER:UnregisterForUpdate(id)
+			if MouseIsOver(SimpleDPSIndicator) or MouseIsOver(SimpleDPSIndicatorConfigButton) then return end
+			SimpleDPSIndicatorConfigButton:SetHidden(true)
+		end)
+	end,
+
 	OnIndicatorMoveStop = function (self, control)
 		self.config.left = SimpleDPSIndicator:GetLeft()
 		self.config.top = SimpleDPSIndicator:GetTop()
