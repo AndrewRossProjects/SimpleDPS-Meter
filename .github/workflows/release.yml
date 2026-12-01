@@ -1,0 +1,64 @@
+# Manually triggered release: tags the selected commit as v<AddonVersion>,
+# builds the addon zip with `just zip`, and publishes a GitHub Release with it.
+# Run from Actions -> Release -> Run workflow (pick the branch to release).
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Create the release as a draft
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version from SimpleDPS.txt
+        id: version
+        run: |
+          version=$(sed -n 's/^## AddonVersion:[[:space:]]*//p' SimpleDPS.txt | tr -d '\r')
+          if [ -z "$version" ]; then
+            echo "::error::Could not read AddonVersion from SimpleDPS.txt"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version"    >> "$GITHUB_OUTPUT"
+
+      - name: Make sure the tag is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "::error::Tag $TAG already exists. Bump AddonVersion in SimpleDPS.txt first."; exit 1
+          fi
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+
+      - name: Build zip
+        run: just zip
+
+      - name: Tag commit and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          ZIP: dist/SimpleDPS-${{ steps.version.outputs.version }}.zip
+          DRAFT: ${{ inputs.draft && '--draft' || '' }}
+        run: |
+          gh release create "$TAG" "$ZIP" \
+            --target "$GITHUB_SHA" \
+            --title "SimpleDPS $TAG" \
+            --generate-notes \
+            $DRAFT
