@@ -2,7 +2,7 @@
 # (the latest one by default) and uploads it to ESOUI and/or CurseForge.
 # Run from Actions -> Publish -> Run workflow.
 #
-# Setup (Settings -> Secrets and variables -> Actions):
+# Setup (Settings -> Environments -> Release):
 #   secrets:   ESOUI_API_TOKEN, CURSEFORGE_API_TOKEN
 #   variables: CURSEFORGE_API_HOST          e.g. https://<game>.curseforge.com (no trailing slash)
 #              CURSEFORGE_PROJECT_ID        numeric project id from the CurseForge project page
@@ -43,6 +43,7 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: Release
     steps:
       - name: Download release zip
         id: release
