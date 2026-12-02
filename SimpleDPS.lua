@@ -92,7 +92,10 @@ local SimpleDPS = {
 
 			local onDebugEvent = function (...)
 				local sourceType, _, targetType, hitValue = select(8, ...)
-				local counted = countedTargets[targetType] == true and hitValue > 0 and sourceType ~= COMBAT_UNIT_TYPE_TARGET_DUMMY
+				local targetUnitId = select(16, ...)
+				local isPlayer = sourceType == COMBAT_UNIT_TYPE_PLAYER or sourceType == COMBAT_UNIT_TYPE_PLAYER_PET
+				local counted = countedTargets[targetType] == true and hitValue > 0
+					and (isPlayer or (sourceType ~= COMBAT_UNIT_TYPE_TARGET_DUMMY and targetUnitId ~= 0))
 				self:trackDamageEvent(counted, ...)
 			end
 
@@ -164,13 +167,14 @@ local SimpleDPS = {
 		end
 	end,
 
-	OnDamageEvent = function(self, eventCode, result, isError, abilityName, abilityGraphic, actionSlotType, sourceName, sourceType, targetName, targetType, hitValue)
+	OnDamageEvent = function(self, eventCode, result, isError, abilityName, abilityGraphic, actionSlotType, sourceName, sourceType, targetName, targetType, hitValue, powerType, damageType, log, sourceUnitId, targetUnitId)
 		if hitValue <= 0 then return end
 
 		if sourceType == COMBAT_UNIT_TYPE_PLAYER or sourceType == COMBAT_UNIT_TYPE_PLAYER_PET then
 			self:OnPlayerCombatEvent(hitValue)
-		elseif sourceType ~= COMBAT_UNIT_TYPE_TARGET_DUMMY then
-			-- Group members (reported as NONE with unit id 0), companions, NPC allies.
+		elseif sourceType ~= COMBAT_UNIT_TYPE_TARGET_DUMMY and targetUnitId ~= 0 then
+			-- Group members (reported as NONE with unit id 0), companions, NPC allies. ESO hides the
+			-- target id (0) when other players hit mobs unrelated to us, so those are never counted.
 			self:OnGroupCombatEvent(hitValue)
 		end
 	end,
