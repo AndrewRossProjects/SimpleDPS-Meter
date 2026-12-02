@@ -2,7 +2,7 @@
 Standalone damage meter add-on for Elder Scrolls Online
 
 # Current Version
-4.2.101052
+4.3.101052
 
 # Latest Support API Version
 101052

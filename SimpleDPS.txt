@@ -1,6 +1,6 @@
 ## Title: SimpleDPS
 ## Author: AndrewRossProjects
-## AddonVersion: 4.2.101052
+## AddonVersion: 4.3.101052
 ## APIVersion: 101052 101051
 ## IsLibrary: false
 ## SavedVariables: SimpleDPSSavedVariables
