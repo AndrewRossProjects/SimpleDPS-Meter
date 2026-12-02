@@ -83,6 +83,25 @@ local SimpleDPS = {
 			end
 		end
 
+		-- Debug only: an independent listener (result filter only) that tallies every damage event by
+		-- source and target unit, including damage the meter ignores. It mirrors the meter's counting
+		-- rules, so its "counted" totals can be checked against the Player : Group line.
+		if self.inDebug then
+			local countedTargets = {}
+			for _, target in ipairs(targetFilters) do countedTargets[target] = true end
+
+			local onDebugEvent = function (...)
+				local sourceType, _, targetType, hitValue = select(8, ...)
+				local counted = countedTargets[targetType] == true and hitValue > 0 and sourceType ~= COMBAT_UNIT_TYPE_TARGET_DUMMY
+				self:trackDamageEvent(counted, ...)
+			end
+
+			for _, result in ipairs(resultFilters) do
+				registerFilteredEvent(self.combatEventCallbackId .. 'Debug_R' .. result, onDebugEvent,
+					REGISTER_FILTER_COMBAT_RESULT, result)
+			end
+		end
+
 		SLASH_COMMANDS["/simpledps"] = function() SimpleDPS.ConfigUI:openMenu() end
 		SLASH_COMMANDS["/simpledpsdebug"] = function()
 			SimpleDPS.config.debug = not SimpleDPS.config.debug
@@ -272,6 +291,7 @@ local SimpleDPS = {
 				self:registerMessage("Combat unregistered: %s . Length: %d s", self.fightId, (self.currentFight.finish - self.currentFight.start) / 1000)
 				self.fightId = nil 
 				self:printGroupComparison(self.currentFight) 
+				self:printDamageEvents(self.currentFight)
 			end
 			
 			if self.config.resetBehavior == self.RESET_IMMEDIATELY or self.currentFight.damage < 2 then
@@ -386,6 +406,94 @@ local SimpleDPS = {
 		self:registerMessage("Fight length %i s. Group DPS: %s", (currentFight.finish - currentFight.start) / 1000, self.damageFormat:unitize(totalDamage / math.max(currentFight.finish - currentFight.start, 1) * 1000))
 	end,
 	
+	-- Debug only. ESO often sends empty unit names, so units are keyed by id and names are remembered
+	-- (session-wide) from whichever event carries them, as source or as target.
+	trackDamageEvent = function (self, counted, _, _, _, _, _, _, sourceName, sourceType, targetName, targetType, hitValue, _, _, _, sourceUnitId, targetUnitId)
+		local unitNames = self.unitNames
+		if not unitNames then
+			unitNames = {}
+			self.unitNames = unitNames
+		end
+		if sourceName and sourceName ~= "" then unitNames[sourceUnitId] = sourceName end
+		if targetName and targetName ~= "" then unitNames[targetUnitId] = targetName end
+
+		local fight = self.currentFight
+		if not fight then return end
+
+		local events = fight.damageEvents
+		if not events then
+			events = {}
+			fight.damageEvents = events
+		end
+
+		local key = sourceType .. ":" .. sourceUnitId .. ">" .. targetType .. ":" .. targetUnitId
+		local entry = events[key]
+		if not entry then
+			entry = { sourceType = sourceType, sourceUnitId = sourceUnitId, targetType = targetType, targetUnitId = targetUnitId, damage = 0, hits = 0, counted = 0, countedHits = 0 }
+			events[key] = entry
+		end
+
+		entry.damage = entry.damage + hitValue
+		entry.hits = entry.hits + 1
+		if counted then
+			entry.counted = entry.counted + hitValue
+			entry.countedHits = entry.countedHits + 1
+		end
+	end,
+
+	unitTypeName = function (self, unitType)
+		if not self.UNIT_TYPE_NAMES then
+			local names = {}
+			for _, constant in ipairs({
+				"COMBAT_UNIT_TYPE_NONE", "COMBAT_UNIT_TYPE_PLAYER", "COMBAT_UNIT_TYPE_PLAYER_PET",
+				"COMBAT_UNIT_TYPE_PLAYER_COMPANION", "COMBAT_UNIT_TYPE_COMPANION", "COMBAT_UNIT_TYPE_GROUP",
+				"COMBAT_UNIT_TYPE_TARGET_DUMMY", "COMBAT_UNIT_TYPE_OTHER",
+			}) do
+				local value = _G[constant]
+				if value ~= nil then names[value] = (constant:gsub("^COMBAT_UNIT_TYPE_", "")) end
+			end
+			self.UNIT_TYPE_NAMES = names
+		end
+
+		return self.UNIT_TYPE_NAMES[unitType] or ("UNKNOWN(" .. tostring(unitType) .. ")")
+	end,
+
+	unitLabel = function (self, unitType, unitId)
+		local rawName = self.unitNames and self.unitNames[unitId]
+		if not rawName and unitType == COMBAT_UNIT_TYPE_PLAYER then rawName = GetUnitName("player") end
+		local name = rawName and zo_strformat(SI_UNIT_NAME, rawName) or "(no name)"
+		return string.format("[%s] %s #%s", self:unitTypeName(unitType), name, tostring(unitId))
+	end,
+
+	printDamageEvents = function (self, fight)
+		if not fight.damageEvents then
+			return self:registerMessage("Damage events: none recorded")
+		end
+
+		local list, total = {}, 0
+		for _, entry in pairs(fight.damageEvents) do
+			table.insert(list, entry)
+			total = total + entry.damage
+		end
+		table.sort(list, function (a, b) return a.damage > b.damage end)
+
+		self:registerMessage("Damage events (%d), source -> target:", #list)
+		for _, entry in ipairs(list) do
+			local countedNote
+			-- Zero-damage hits (e.g. fully absorbed) are never counted, so judge by damage when there is some.
+			if entry.countedHits == entry.hits or (entry.damage > 0 and entry.counted == entry.damage) then
+				countedNote = "counted"
+			elseif entry.countedHits == 0 then
+				countedNote = "NOT counted"
+			else
+				countedNote = "counted " .. self.damageFormat:unitize(entry.counted)
+			end
+			self:registerMessage("  %s -> %s: %s (%d hits, %.1f%%) %s",
+				self:unitLabel(entry.sourceType, entry.sourceUnitId), self:unitLabel(entry.targetType, entry.targetUnitId),
+				self.damageFormat:unitize(entry.damage), entry.hits, (entry.damage / math.max(total, 1)) * 100, countedNote)
+		end
+	end,
+
 	showMeter = function (self)
 		SimpleDPSIndicator:SetHidden(false)
 		self:AddToHud()
