@@ -1,4 +1,4 @@
-SimpleDPS = {
+local SimpleDPS = {
 	FORMAT_CHANGED = "SimpleDPS_Format_Change",
 	BEHAVIOR_CHANGED = "SimpleDPS_Behavior_Change",
 	
@@ -541,5 +541,7 @@ SimpleDPS = {
 		end,
 	}
 }
+
+_G.SimpleDPS = SimpleDPS
 
 EVENT_MANAGER:RegisterForEvent(SimpleDPS.name, EVENT_ADD_ON_LOADED, function(event, addonName) SimpleDPS:OnAddOnLoaded(event, addonName) end)
