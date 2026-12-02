@@ -6,14 +6,14 @@
 			
 			<Controls>
 				<Backdrop name="$(parent)Bg" inherits="ZO_ThinBackdrop" />
-				<Button name="$(parent)Button" text="Menu" mouseButton="true">
+				<Button name="$(parent)Button" text="Menu">
 					<Textures
                         normal    ="/esoui/art/buttons/decline_up.dds"
                         pressed    ="/esoui/art/buttons/decline_down.dds"
                         mouseOver  ="/esoui/art/buttons/decline_over.dds"
                      />
 				
-					<Dimensions x="25" y="25" offsetX="20"/>
+					<Dimensions x="25" y="25"/>
 					<Anchor point="TOPRIGHT" relativeTo="$(parent)" relativePoint="TOPRIGHT"/>
 					<OnClicked>
 						SimpleDPS.ConfigUI:closeMenu()
@@ -67,7 +67,7 @@
 					<Controls>
 						<Control name="$(parent)StatsShown" hidden="false">
 							<Dimensions x="390" y="25" />
-							<Anchor point="TOP" relativeTo="$(parent)" relativePoint="TOP "/>
+							<Anchor point="TOP" relativeTo="$(parent)" relativePoint="TOP"/>
 
 							 <Controls>
 								<Control name="$(parent)Dropdown" inherits="ZO_ComboBox">
@@ -129,7 +129,7 @@
 							<OnInitialized> self.data = { tooltipText = "Controls the size of the meter" } </OnInitialized>							
 							
 							<Controls>						
-								<Slider name="$(parent)Slider" inherits="ZO_Slider" mouseEnabled="true" hidden="false" verticalAlignment="CENTER" >
+								<Slider name="$(parent)Slider" inherits="ZO_Slider" mouseEnabled="true" hidden="false">
 									<Dimensions x="250" y="15" />
 									<Anchor point="CENTER" relativeTo="$(parent)" relativePoint="CENTER" offsetX="40"/>
 									
@@ -174,7 +174,7 @@
 							<OnInitialized> self.data = { tooltipText = "Controls the visibility of the meter background" } </OnInitialized>
 							
 							<Controls>							
-								<Slider name="$(parent)Slider" inherits="ZO_Slider" mouseEnabled="true" hidden="false" verticalAlignment="CENTER">
+								<Slider name="$(parent)Slider" inherits="ZO_Slider" mouseEnabled="true" hidden="false">
 									<Dimensions x="250" y="15" />
 									<Anchor point="CENTER" relativeTo="$(parent)" relativePoint="CENTER" offsetX="40"/>
 									

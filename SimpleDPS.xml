@@ -1,6 +1,6 @@
 <GuiXml>
 	<Controls>
-		<TopLevelControl name="SimpleDPSIndicator" mouseEnabled="true" movable="true" clampedToScreen="true" editEnabled="true">
+		<TopLevelControl name="SimpleDPSIndicator" mouseEnabled="true" movable="true" clampedToScreen="true">
 			<Dimensions x="291" y="60" />
 			<Anchor point="BOTTOM" relativeTo="GuiRoot" relativePoint="CENTER" offsetY="-20" />
 			
@@ -22,7 +22,7 @@
 					<Edge file="EsoUI/Art/Miscellaneous/inset_edgeFile_8.dds" edgeFileWidth="128" edgeFileHeight="16" />
 				</Backdrop>
 				
-				<Button name="$(parent)ConfigButton" text="Menu" mouseButton="true" wrapMode="TRUNCATE" hidden="true" inheritAlpha="true">
+				<Button name="$(parent)ConfigButton" text="Menu" hidden="true" inheritAlpha="true">
 					<Textures
 						
                         normal    ="/esoui/art/menubar/menubar_mainmenu_up.dds"
